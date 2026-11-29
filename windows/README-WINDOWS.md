@@ -17,7 +17,12 @@ git clone https://github.com/Rimurutempest187/myrecap.git
 cd myrecap
 ```
 
-## ⭐ Option A — ကိုယ့် Windows PC ကနေ https://myrecap.pinlonmail.com ဖွင့်ခြင်း (VPS မလို)
+## ⚠️ (မူလ) Option A — ကိုယ့် Windows PC ကနေ ဖွင့်ခြင်း — **ယခု အသုံးမပြုတော့ပါ**
+
+> ❗ PC ဖွင့်ထားမှ ရပါတယ်။ ပိုအရေးကြီးတာက **Google က မြန်မာနိုင်ငံမှာ Gemini API မဖွင့်ပေးပါ**။ ဒါကြောင့် PC ပေါ်မှာ
+> run ရင် မြန်မာစာ script ရေးတာ၊ အသံထွက်တာ၊ transcription အားလုံး fail ဖြစ်ပါတယ် (key မှန်နေလည်း)။
+> **အခု အသုံးပြုရမှာက အပေါ်က အပိုင်း 2 — VPS `85.93.9.195` (Germany) ပါ။**
+> ဒီအပိုင်းကို သိမ်းထားချင်ရင်/ပြန်စမ်းချင်ရင်သာ ဖတ်ပါ။
 
 Cloudflare Tunnel သုံးလို့ router port-forward၊ static IP မလိုပါ။ PC ဖွင့်ထားပြီး Docker Desktop run နေသရွေ့ website အလုပ်လုပ်ပါတယ်။
 
@@ -82,26 +87,92 @@ GitHub Actions မှာ "Docker images" အစိမ်းဖြစ်ရင်
 
 ---
 
-## 2. VPS ပေါ် တင်ခြင်း (command တစ်ကြောင်း)
-Cloudflare DNS (`myrecap` → `169.58.6.42`, Proxied 🟠) နဲ့ SSL **Full (strict)** ပြင်ပြီးမှ:
+## 2. VPS ပေါ် တင်ခြင်း — အဓိက လမ်းကြောင်း (`85.93.9.195`)
+
+**Server:** `85.93.9.195` (Frankfurt, Germany) — Gemini API ရနိုင်တဲ့ နိုင်ငံမို့ မြန်မာစာ script + အသံ အားလုံး အလုပ်လုပ်ပါတယ်။
+**Domain:** `myrecap.pinlonmail.com` (Cloudflare Proxied + SSL Full (strict))
+
+### အဆင့် 1 — ကွန်ပျူတာထဲမှာ code ရယူပါ (တစ်ကြိမ်သာ)
+```powershell
+cd $HOME\Desktop
+git clone https://github.com/Rimurutempest187/myrecap.git
+cd myrecap
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force
+```
+
+### အဆင့် 2 — Deploy လုပ်ပါ (command တစ်ကြောင်း)
 ```powershell
 .\windows\deploy-vps.ps1 -Email သင့်email@gmail.com
 ```
-- ပထမအကြိမ်: Cloudflare **Origin Certificate** ကို Notepad ထဲ paste လုပ်ခိုင်းပါမယ် (`windows\certs\origin.pem`, `origin.key`) → server password တောင်းရင် ရိုက်ထည့်ပါ → အလိုအလျောက် install လုပ်ပါမယ် (၅–၁၅ မိနစ်)။
-- ပြီးရင် admin email/password ပြပေးပါမယ် → https://myrecap.pinlonmail.com
+
+Script က အောက်ပါအတိုင်း အလိုအလျောက် လုပ်ပေးပါတယ်:
+
+| အဆင့် | လုပ်ဆောင်ချက် |
+|---|---|
+| 1 | SSH ချိတ် — **ပထမဆုံးအကြိမ်မှာ root password ကို တစ်ခါပဲ ရိုက်ခိုင်းပါမယ်**။ ပြီးရင် key ထည့်ပေးလိုက်လို့ နောက်ပိုင်း ဘယ်တော့မှ မတောင်းတော့ပါ |
+| 2 | Cloudflare DNS — `A myrecap.pinlonmail.com → 85.93.9.195` (Proxied 🟠) ဖန်တီး၊ အဟောင်း A/CNAME (tunnel) ကို ဖျက် |
+| 3 | Cloudflare SSL — Full (strict)၊ Always HTTPS၊ TLS 1.2၊ Rocket Loader Off |
+| 4 | Origin Certificate — API ကနေ အလိုအလျောက် ဖန်တီးပြီး `windows\certs\` မှာ သိမ်း (မရရင် Notepad နဲ့ ၂ မိနစ် လုပ်နည်း ပြပါမယ်) |
+| 5 | Server စစ် — OS, vCPU, RAM, disk, port 80/443 |
+| 6 | Code — `/opt/recapai` ထဲ clone + certificate တင် |
+| 7 | Install — Docker, swap, firewall, random secrets ပါတဲ့ `.env`, build, start, နေ့စဉ် DB backup |
+| 8 | စစ်ဆေး — container health + `https://…/api/health` → admin email/password ပြ |
+
+⏱ ပထမအကြိမ် build က **၅–၁၅ မိနစ်** ကြာပါတယ် (FFmpeg + Noto Myanmar font + Next.js build)။ နောက်ပိုင်း ပြောင်းတဲ့အပိုင်းပဲ ပြန် build လုပ်ပါတယ်။
+
+### Cloudflare API Token (DNS/SSL/Certificate အလိုအလျောက် လုပ်ချင်ရင်)
+`dash.cloudflare.com → My Profile → API Tokens → Create Token → Custom token`
+
+| Type | Permission | Access |
+|---|---|---|
+| Zone | DNS | Edit |
+| Zone | Zone Settings | Edit |
+| Zone | SSL and Certificates | Edit |
+| Zone | Zone | Read |
+| Account | Cloudflare Tunnel | Edit (Option A tunnel အဟောင်း ရှင်းရန် — မလိုလည်းရ) |
+
+Zone Resources → Include → Specific zone → `pinlonmail.com` → Create → copy။
+
+Script က token တောင်းရင် paste လုပ်ပါ (Windows DPAPI နဲ့ encrypt လုပ်ပြီး `%LOCALAPPDATA%\Recapai\` မှာ သိမ်းထားပါတယ်)။
+Enter ပဲ နှိပ်ပြီး ကျော်လည်း ရပါတယ် — အဲဒီအခါ DNS record ကို ကိုယ်တိုင် ထည့်ရမယ်ဆိုတာ ပြပေးပါမယ်၊ ကျန်တာအားလုံး အလုပ်လုပ်ပါတယ်။
+
+```powershell
+.\windows\deploy-vps.ps1 -Email you@gmail.com -CloudflareToken <token>   # လုံးဝ automatic
+.\windows\deploy-vps.ps1 -ResetToken        # token အသစ် ပြန်တောင်း
+.\windows\deploy-vps.ps1 -CloudflareOnly     # DNS/SSL/certificate ပဲ ပြင်ရန်
+```
+
+### SSH key ဖိုင်နဲ့ ချိတ်ရင် (password မဟုတ်)
+```powershell
+.\windows\deploy-vps.ps1 -KeyFile C:\Users\me\Downloads\vps-key.pem -Email you@gmail.com
+```
+(`root` မဟုတ်ရင်: `-User ubuntu` ၊ port မတူရင်: `-Port 2222`)
+
+### အဆင့် 3 — ပြီးရင် ဘာလုပ်မလဲ
+1. https://myrecap.pinlonmail.com ဖွင့် → script ပြတဲ့ admin email/password နဲ့ login → **Account** → password ပြောင်း
+2. **Admin → AI Models & Keys → Add provider key** → *Google Gemini* → key ထည့် → **Save & test**
+3. Gemini card မှာ **Recommended** နှိပ် (chat model, မြန်မာအသံ ၈ မျိုး, dialogue transcription ထည့်ပေးတယ်)
+4. **Task routing** — vision/script = **Gemini 3 Flash**၊ voice = **Gemini Kore** → **Save routing**
+5. **New Recap** → ဗီဒီယို တင်ပါ → **Auto-Pilot** ဖွင့်ထား → progress bar ကြည့်ပါ
 
 ## 3. နောက်ပိုင်း Update လုပ်ခြင်း
 ```powershell
 .\windows\push-to-github.ps1 "ဘာပြင်လဲ ရေးပါ" -Deploy
 ```
 GitHub သို့ push → VPS ပေါ် အလိုအလျောက် update (database backup အရင်ယူပါတယ်)။
+Code ကို GitHub မတင်ဘဲ တိုက်ရိုက် deploy ချင်ရင်: `.\windows\deploy-vps.ps1`
 
 ## 4. အသုံးဝင်တဲ့ command များ
 | လုပ်ချင်တာ | Command |
 |---|---|
+| Deploy / update (latest GitHub code) | `.\windows\deploy-vps.ps1` |
+| ကျန်းမာရေး အစီရင်ခံစာ (RAM, disk, health, Gemini, TLS) | `.\windows\deploy-vps.ps1 -Doctor` |
 | Server status | `.\windows\deploy-vps.ps1 -Status` |
 | Log ကြည့်ရန် | `.\windows\deploy-vps.ps1 -Logs` (ရပ်ရန် Ctrl+C) |
-| Update ပဲ လုပ်ရန် | `.\windows\deploy-vps.ps1` |
+| App ပြန် restart + healthy ဖြစ်တဲ့ထိ စောင့် | `.\windows\deploy-vps.ps1 -Restart` |
+| Admin email/password ကြည့် | `.\windows\deploy-vps.ps1 -Admin` |
+| Admin password အသစ် သတ်မှတ် | `.\windows\deploy-vps.ps1 -SetAdminPassword` |
+| တကယ် မ run ဘဲ အဆင့်တွေ ကြည့်ရန် (စမ်းရန်) | `.\windows\deploy-vps.ps1 -DryRun -Email you@gmail.com` |
 | ကိုယ့်စက်ပေါ် စမ်းရန် (Docker Desktop လို) | `.\windows\run-local.ps1` → http://localhost:8080 |
 | ကိုယ့်စက်ပေါ် ရပ်ရန် | `.\windows\run-local.ps1 -Stop` |
 
@@ -109,9 +180,13 @@ GitHub သို့ push → VPS ပေါ် အလိုအလျောက် 
 | Error | ဖြေရှင်းနည်း |
 |---|---|
 | `running scripts is disabled` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force` |
-| `ssh: connect ... timed out` | VPS IP/port မှန်လား၊ provider firewall မှာ port 22 ဖွင့်ထားလား |
-| `Permission denied (publickey,password)` | root password မှန်လား (`-User ubuntu` စသဖြင့် user ပြောင်းနိုင်) |
-| Cloudflare 521 | `.\windows\deploy-vps.ps1 -Status` နဲ့ container တွေ စစ်ပါ |
-| Cloudflare 525/526 | SSL = Full (strict) ဖြစ်ရမယ်၊ Origin Certificate မှန်ရမယ် |
+| `Cannot reach 85.93.9.195 port 22` | VPS မဖွင့်ထားလား၊ provider panel မှာ port 22 ပိတ်ထားလား |
+| `Permission denied (publickey,password)` | root password မှန်လား။ password login ပိတ်ထားရင် `-KeyFile C:\path\key.pem` သုံး |
+| `IDENTIFICATION HAS CHANGED` | `ssh-keygen -R 85.93.9.195` ပြီး ပြန် run |
+| Cloudflare **521/522** | provider firewall မှာ port 80/443 ဖွင့်ပါ။ `-Doctor` နဲ့ စစ် |
+| Cloudflare **525/526** | SSL = Full (strict) ဖြစ်ရမယ်၊ Origin Certificate က ဒီ domain အတွက် ဖြစ်ရမယ် → `-CloudflareOnly` |
+| Cloudflare **1033/530** | container တွေ မလည်နေ → `-Status`, `-Logs` |
+| Gemini "not available in this country" | Server က support မရှိတဲ့ နိုင်ငံမှာ။ ဒီ VPS (Germany) မှာတော့ ရပါတယ် |
+| Gemini 429 | Free key ရဲ့ နေ့စဉ် limit ပြည့်နေ — Google AI Studio မှာ billing ဖွင့် |
 
 အသေးစိတ်: [`DEPLOY.md`](../DEPLOY.md)

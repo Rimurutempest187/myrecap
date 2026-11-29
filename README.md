@@ -128,8 +128,22 @@ npm test          # core unit tests, API integration tests (real Postgres + Redi
 
 ## 5. Production deployment (Docker)
 
-> **Own VPS + Cloudflare (step-by-step, one-command installer):** see [DEPLOY.md](DEPLOY.md) and `deploy/install.sh`.
-> **From Windows PowerShell (easiest):** see [windows/README-WINDOWS.md](windows/README-WINDOWS.md) — `.\windows\deploy-vps.ps1`.
+> **Production server: VPS `85.93.9.195` (Frankfurt, Germany) + Cloudflare → https://myrecap.pinlonmail.com**
+>
+> **From Windows PowerShell (one command):** `git clone` the repo, then
+> ```powershell
+> .\windows\deploy-vps.ps1 -Email you@gmail.com
+> ```
+> It sets up SSH keys, the Cloudflare A record + SSL mode + Origin Certificate, installs Docker on the server,
+> builds and starts everything, then prints the admin login. Day-to-day: `-Doctor`, `-Status`, `-Logs`, `-Restart`,
+> `-Admin`. Full guide: [DEPLOY.md](DEPLOY.md) · Burmese walkthrough: [windows/README-WINDOWS.md](windows/README-WINDOWS.md).
+>
+> Germany is a **supported country for the Gemini API**, so the Burmese script writer, dialogue transcription and
+> Gemini voices all work there. (Google does not serve the Gemini API inside Myanmar — that is why the app
+> cannot do AI work when it runs on a PC in Myanmar, and why this VPS is the production host.)
+>
+> _Option A (your own PC + Cloudflare Tunnel, `windows\run-tunnel.ps1`) still exists as a fallback but needs the
+> PC switched on and cannot call Gemini from Myanmar._
 
 
 Recommended host: a Linux VM (Ubuntu 22.04+) with **≥ 4 vCPU / 8 GB RAM** for one API and two workers. Rendering is CPU-bound; add worker containers or hosts to scale.
