@@ -193,10 +193,20 @@ if (Test-Login) {
 }
 
 # ---------------------------------------------------------------- dry-run guard for read-only modes
-if ($script:DryRun -and ($Status -or $Logs -or $Doctor -or $Restart -or $Admin -or $SetAdminPassword -or $CloudflareOnly)) {
-  Write-Host ""
-  Ok "Dry run: '$((@('Status','Logs','Doctor','Restart','Admin','SetAdminPassword','CloudflareOnly') | Where-Object { (Get-Variable $_ -ValueOnly) })[0])' would run against $target - nothing was changed."
-  exit
+if ($script:DryRun) {
+  $mode = @()
+  if ($Status) { $mode += "-Status" }
+  if ($Logs) { $mode += "-Logs" }
+  if ($Doctor) { $mode += "-Doctor" }
+  if ($Restart) { $mode += "-Restart" }
+  if ($Admin) { $mode += "-Admin" }
+  if ($SetAdminPassword) { $mode += "-SetAdminPassword" }
+  if ($CloudflareOnly) { $mode += "-CloudflareOnly" }
+  if ($mode.Count -gt 0) {
+    Write-Host ""
+    Ok "Dry run: ($($mode -join ', ')) would run against $target - nothing was changed."
+    exit
+  }
 }
 
 # ---------------------------------------------------------------- Cloudflare API
