@@ -349,6 +349,10 @@ function Backup-OldCerts {
 }
 
 function Setup-Cloudflare {
+  # -Phase pre  : token + zone + SSL settings + Origin Certificate (needed BEFORE the build)
+  # -Phase post : the DNS switch itself, done AFTER the app is healthy (no downtime window)
+  param([ValidateSet("pre", "post", "all")][string]$Phase = "all")
+
   $token = Get-CfToken
   if (-not $token) { Warn "Skipping Cloudflare setup - make sure DNS is: $Domain A $Server (proxied)"; return }
   $script:CfHeaders = @{ Authorization = "Bearer $token" }
@@ -363,14 +367,18 @@ function Setup-Cloudflare {
     return
   }
   Ok "Zone $($zone.name) (account $($zone.account.name))"
-  Set-Dns $zone
-  Set-ZoneSettings $zone
-  Get-OriginCert $zone
+  if ($Phase -in @("pre", "all")) {
+    Set-ZoneSettings $zone
+    Get-OriginCert $zone
+  }
+  if ($Phase -in @("post", "all")) {
+    Set-Dns $zone
+  }
 }
 
 # ---------------------------------------------------------------- Cloudflare-only mode
 if ($CloudflareOnly) {
-  Setup-Cloudflare
+  Setup-Cloudflare -Phase all
   Write-Host ""
   Info "Next:  .\windows\deploy-vps.ps1 -Email you@gmail.com   (installs / updates the server)"
   exit
@@ -577,7 +585,8 @@ if (-not $isInstalled) {
       Info "Dry run: windows\certs\origin.pem + origin.key do not exist yet (the real run creates them)"
     }
   } elseif (-not $NoCloudflare) {
-    Setup-Cloudflare
+    # Certificate + SSL mode now; the DNS switch waits until the app is healthy (see -Phase post below)
+    Setup-Cloudflare -Phase pre
   } else {
     Warn "Cloudflare setup skipped (-NoCloudflare). DNS must already be: $Domain A $Server (proxied)"
     Get-OriginCert $null
@@ -652,6 +661,14 @@ for ($i = 1; $i -le 40; $i++) {
 }
 Write-Host ""
 if ($ready) { Ok "API is healthy on the server" } else { Warn "API is not healthy yet - run: .\windows\deploy-vps.ps1 -Doctor" }
+
+# The app is up, so it is now safe to point the domain at this server (short, near-zero downtime).
+if ($ready -and -not $isInstalled -and -not $NoCloudflare -and $script:CfHeaders) {
+  Setup-Cloudflare -Phase post
+} elseif ($ready -and -not $isInstalled -and -not $NoCloudflare -and -not $script:CfHeaders) {
+  Warn "DNS was not changed (no Cloudflare token). Point an A record at $Server by hand:"
+  Info "Cloudflare -> DNS -> A  myrecap  $Server  Proxied  (delete the old tunnel CNAME)"
+}
 
 $pub = RemoteText "curl -fsS -m 15 -o /dev/null -w '%{http_code}' https://$Domain/api/health 2>/dev/null || echo 000"
 if ($pub -match "^(200|204)$") { Ok "Public site answers: https://$Domain" }
