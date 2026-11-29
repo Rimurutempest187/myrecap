@@ -596,10 +596,18 @@ if (-not $isInstalled) {
   Remote "(command -v git >/dev/null || (export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq git ca-certificates curl)) && if [ -d $RemoteDir/.git ]; then cd $RemoteDir && git fetch origin $Branch && git reset --hard origin/$Branch; else mkdir -p `$(dirname $RemoteDir) && git clone --branch $Branch $Repo $RemoteDir; fi"
   Ok "Code is on the server ($(RemoteText "cd $RemoteDir && git rev-parse --short HEAD"))"
 
+  # If the token was skipped or could not create a certificate, fall back to the manual wizard
+  # (the installer refuses to start without a valid certificate, so catch it here, not there).
+  $pemPath = Join-Path $CertDir "origin.pem"
+  $keyPath = Join-Path $CertDir "origin.key"
+  if (-not $script:DryRun -and -not ((Test-Path $pemPath) -and (Test-Path $keyPath))) {
+    Get-OriginCert $null
+  }
+
   Step "Uploading the Cloudflare Origin Certificate"
   Remote "mkdir -p $RemoteDir/deploy/certs && chmod 700 $RemoteDir/deploy/certs"
-  $pem = Join-Path $CertDir "origin.pem"
-  $key = Join-Path $CertDir "origin.key"
+  $pem = $pemPath
+  $key = $keyPath
   $scpArgs = @(Get-ScpArgs)
   if ($script:DryRun) { Write-Host "  [dry-run] scp: $pem + $key -> ${target}:$RemoteDir/deploy/certs/" -ForegroundColor DarkGray }
   else {
